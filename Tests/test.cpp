@@ -576,7 +576,7 @@ TEST(GlobalRouter, ShouldGetEvenBiggerNetlist_And_Perform_Seq_SA)
     GRouter.createInitialSolution();
     
     const auto& grid = GRouter.getGrid();
-    GRouter.performSA(102400, 8000.0f, 0.995f, 0.002f);
+    GRouter.performSA(102400, 8000.0f, 0.995f, 0.002f,0);
 }
 
 TEST(GlobalRouter, ShouldGetEvenBiggerNetlistAndPerfromParallelSA)
@@ -590,7 +590,7 @@ TEST(GlobalRouter, ShouldGetEvenBiggerNetlistAndPerfromParallelSA)
     in::GlobalRouter GRouter(transformer, 100, 100);
     GRouter.createInitialSolution();
     const auto& grid = GRouter.getGrid();
-    GRouter.performSAPar(102400, 8000.0f, 0.995f, 0.002f, 16);
+    GRouter.performSAPar(102400, 8000.0f, 0.995f, 0.002f, 16,0);
 }
 
 TEST(GlobalRouter, ShouldGetEvenBiggerNetlistAndPerfromParallelSASpacePartitioned)
@@ -605,22 +605,7 @@ TEST(GlobalRouter, ShouldGetEvenBiggerNetlistAndPerfromParallelSASpacePartitione
     GRouter.createInitialSolution();
 
 	const auto& grid = GRouter.getGrid();
-    GRouter.performSAParSpacePartitioned(262144, 8000.0f, 0.995f, 0.002f,16);
-}
-
-TEST(GlobalRouter, ShouldGetEvenBiggerNetlistAndPerfromParallelSASpacePartitionedOnGPU)
-{
-	in::def::Loader defLoader;
-	in::lef::Loader lefLoader;
-	const auto design = defLoader.get("Data/ispd18_test10.input.def");
-	const auto library = lefLoader.get("Data/ispd18_test10.input.lef");
-	in::DataTransformer transformer(library, design);
-
-	in::GlobalRouter GRouter(transformer, 100, 100);
-	GRouter.createInitialSolution();
-
-	const auto& grid = GRouter.getGrid();
-	GRouter.performSAParSpacePartitionedOnGPU(262144, 8000.0f, 0.995f,0.002f, 1024);
+    GRouter.performSAParSpacePartitioned(262144, 8000.0f, 0.995f, 0.002f,16,0);
 }
 
 TEST(GlobalRouter, ShouldGetEvenBiggerNetlistAndPerfromEDA)
@@ -635,7 +620,7 @@ TEST(GlobalRouter, ShouldGetEvenBiggerNetlistAndPerfromEDA)
 	GRouter.createInitialSolution();
 
 	const auto& grid = GRouter.getGrid();
-	GRouter.performEDA(1024, 4096,0.1f,0.002f);
+	GRouter.performEDA(1024, 4096,0.1f,0.002f,0);
 }
 
 TEST(GlobalRouter, ShouldGetEvenBiggerNetlistAndPerfromGeneticAlgorithm)
@@ -650,7 +635,7 @@ TEST(GlobalRouter, ShouldGetEvenBiggerNetlistAndPerfromGeneticAlgorithm)
 	GRouter.createInitialSolution();
 
 	const auto& grid = GRouter.getGrid();
-	GRouter.performGeneticAlgorithm(512, 2048, 0.0004f);
+	GRouter.performGeneticAlgorithm(512, 2048, 0.0004f,0);
 }
 
 TEST(GlobalRouter, ShouldGetEvenBiggerNetlistAndPerfromGeneticAlgorithmRandRatio)
@@ -665,7 +650,7 @@ TEST(GlobalRouter, ShouldGetEvenBiggerNetlistAndPerfromGeneticAlgorithmRandRatio
 	GRouter.createInitialSolution();
 
 	const auto& grid = GRouter.getGrid();
-	GRouter.performGeneticAlgorithmRandRatio(1024, 1024, 0.5f, 0.0004f);
+	GRouter.performGeneticAlgorithmRandRatio(1024, 1024, 0.5f, 0.0004f,0);
 }
 
 TEST(GlobalRouter, ShouldGetSmallMST)

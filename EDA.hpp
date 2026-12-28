@@ -19,7 +19,8 @@ public:
 		unsigned int generations,
 		unsigned int populationSize,
 		float alpha,
-		float limit);
+		float limit,
+		unsigned int seed);
 	OptimizationSolution optimize() override;
 
 protected:
@@ -41,6 +42,7 @@ protected:
 	unsigned int m_populationSize;
 	float m_alpha;
 	float m_limit;
+    unsigned int m_seed;
 	unsigned int m_netCount;
 	bc::buffer_iterator<float> m_iter;
 

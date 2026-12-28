@@ -9,7 +9,8 @@ namespace in
     float initialTemperature,
     float coolingRate,
     float eps,
-    size_t maxIterations)
+    size_t maxIterations,
+    unsigned int seed)
     : m_globalGrid{ globalGrid }
     , m_startingGrid{ startingGrid }
     , m_initialSolutions{ initialSolutions }
@@ -17,6 +18,7 @@ namespace in
     , m_coolingRate{ coolingRate }
     , m_eps{ eps }
     , m_maxIterations{ maxIterations }
+    , m_seed{ seed }
 	{
 	}
 
@@ -103,7 +105,7 @@ namespace in
 
     OptimizationSolution SeqSA::optimize()
     {
-        static std::mt19937 gen(2027);
+        static std::mt19937 gen(m_seed);
         float temperature = m_initialTemperature;
         auto currentSolutions = m_initialSolutions;
         auto bestSolution = currentSolutions;

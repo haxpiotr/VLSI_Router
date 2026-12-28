@@ -12,7 +12,8 @@ namespace in
 									   float coolingRate,
 									   float eps,
 									   size_t maxIterations,
-									   size_t independentSpacesSize) : 
+									   size_t independentSpacesSize,
+		                               unsigned int seed) :
 									   SeqSA(
 										globalGrid,
 										startingGrid,
@@ -20,7 +21,9 @@ namespace in
 										initialTemperature,
 										coolingRate,
 										eps,
-										maxIterations), m_independentSpacesSize{independentSpacesSize}
+										maxIterations,
+										seed),
+										m_independentSpacesSize{independentSpacesSize}
     {
         initializeIndependentSpaces();
     }
@@ -54,7 +57,7 @@ namespace in
 		{
 			float temperature = m_initialTemperature;
 			thread_local const auto threadNum = omp_get_thread_num();
-			thread_local std::mt19937 gen(2027 + threadNum);
+			thread_local std::mt19937 gen(m_seed + threadNum);
 			thread_local auto localGrid = m_startingGrid; 
 			thread_local auto localSolutions = m_spaces[threadNum];
 			const auto threadCount = m_independentSpacesSize;

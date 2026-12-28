@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <random>
 #include <chrono>
+#include <iomanip>
 
 #include <omp.h>
 
@@ -254,7 +255,8 @@ namespace in
 		size_t maxIterations,
 		float initialTemperature,
 		float coolingRate,
-		float eps)
+		float eps,
+		unsigned int seed)
 	{
 		m_solver = std::make_unique<SeqSA>(
 			m_globalGrid,
@@ -263,11 +265,10 @@ namespace in
 			initialTemperature,
 			coolingRate,
 			eps,
-			maxIterations);
+			maxIterations,
+			seed);
 
 		std::cout << "Initialized simulated annealing on: " << m_optimizationData.netNames.size() << " nets " << std::endl;
-
-		auto start = std::chrono::high_resolution_clock::now();
 
 		in::exportGridToPPM("initial_grid_no_placement.ppm",
 			m_grid,
@@ -276,6 +277,8 @@ namespace in
 			m_globalGrid.getRows(),
 			10);
 
+		auto start = std::chrono::high_resolution_clock::now();
+				
 		m_optimizationResult = m_solver->optimize();
 
 		std::cout << "Simulated annealing optimization took: "
@@ -284,7 +287,7 @@ namespace in
                        .count()
                   << " ms\n";
 
-		std::cout << "Optimized penalty: " << m_optimizationResult.penalty << '\n';
+		std::cout << "Optimized penalty: " << std::setprecision(std::numeric_limits<float>::max_digits10) << m_optimizationResult.penalty << '\n';
 		std::cout << "Cells exceeding capacity: "
 			<< countCellsExceedingCapacity(m_optimizationResult.grid) << '\n';
 
@@ -301,7 +304,8 @@ namespace in
 		float initialTemperature,
 		float coolingRate,
 		float eps,
-		int threads)
+		int threads,
+		unsigned int seed)
 	{
 		m_solver = std::make_unique<ParSA>(
 			m_globalGrid,
@@ -311,7 +315,8 @@ namespace in
 			coolingRate,
 			eps,
 			threads,
-			maxIterations);
+			maxIterations,
+			seed);
 
 		std::cout << "Initialized parallel simulated annealing on: " << m_optimizationData.netNames.size() << std::endl;
 
@@ -332,7 +337,7 @@ namespace in
 					   .count()
                   << " ms\n";
 
-		std::cout << "Optimized penalty: " << m_optimizationResult.penalty << '\n';
+		std::cout << "Optimized penalty: " << std::setprecision(std::numeric_limits<float>::max_digits10) << m_optimizationResult.penalty << '\n';
 		std::cout << "Cells exceeding capacity: "
 			<< countCellsExceedingCapacity(m_optimizationResult.grid) << '\n';
 
@@ -344,7 +349,7 @@ namespace in
 			10);
 	}
 
-	void GlobalRouter::performSAParSpacePartitioned(size_t maxIterations, float initialTemperature, float coolingRate, float eps, size_t spaces)
+	void GlobalRouter::performSAParSpacePartitioned(size_t maxIterations, float initialTemperature, float coolingRate, float eps, size_t spaces, unsigned int seed)
 	{
 		m_solver = std::make_unique<SpacePartitionedSA>(
 			m_globalGrid,
@@ -354,7 +359,7 @@ namespace in
 			coolingRate,
 			eps,
 			maxIterations,
-			spaces);
+			spaces, seed);
 
 		std::cout << "Initialized space partitioned parallel simulated annealing on: " << m_optimizationData.netNames.size()
 			<< " solutions in " << spaces << " spaces." << std::endl;
@@ -369,7 +374,7 @@ namespace in
 					   .count()
                   << " ms\n";
 
-		std::cout << "Optimized penalty: " << m_optimizationResult.penalty << '\n';
+		std::cout << "Optimized penalty: " << std::setprecision(std::numeric_limits<float>::max_digits10) << m_optimizationResult.penalty << '\n';
 
 		in::exportGridToPPM("result_grid_performSAParSpacePartitioned.ppm",
 			m_optimizationResult.grid,
@@ -379,82 +384,11 @@ namespace in
 			10);
 	}
 
-	void GlobalRouter::performSAParSpacePartitionedOnGPU(size_t maxIterations, float initialTemperature, float coolingRate, float eps, size_t spaces)
-	{
-		m_solver = std::make_unique<RNDPerTStepSpacePartitionedGPUSA>(
-			m_globalGrid,
-			m_grid,
-			m_optimizationData,
-			initialTemperature,
-			coolingRate,
-			eps,
-			maxIterations,
-			spaces);
-
-		std::cout << "Initialized space partitioned parallel GPU simulated annealing on: " << m_optimizationData.netNames.size()
-			<< " solutions in " << spaces << " spaces." << std::endl;
-
-		auto start = std::chrono::high_resolution_clock::now();
-
-		m_optimizationResult = m_solver->optimize();
-
-		std::cout << "Space partitioned parallel GPU simulated annealing optimization took: "
-			<< std::chrono::duration_cast<std::chrono::milliseconds>(
-				std::chrono::high_resolution_clock::now() - start)
-			.count() << " ms\n";
-
-		std::cout << "Optimized penalty: " << m_optimizationResult.penalty << '\n';
-		std::cout << "Cells exceeding capacity: "
-			<< countCellsExceedingCapacity(m_optimizationResult.grid) << '\n';
-		in::exportGridToPPM("result_grid_performSAParSpacePartitionedOnGPU.ppm",
-			m_optimizationResult.grid,
-			m_globalGrid.getCellCapacity().first + m_globalGrid.getCellCapacity().second,
-			m_globalGrid.getCols(),
-			m_globalGrid.getRows(),
-			10);
-	}
-
-	void GlobalRouter::performSAParSpacePartitionedOnGPUWithRandsPerIteration(size_t maxIterations, float initialTemperature, float coolingRate, float eps, size_t spaces)
-	{
-		m_solver = std::make_unique<RNDPerTStepSpacePartitionedGPUSA>(
-			m_globalGrid,
-			m_grid,
-			m_optimizationData,
-			initialTemperature,
-			coolingRate,
-			eps,
-			maxIterations,
-			spaces);
-
-		std::cout << "Initialized space partitioned parallel GPU simulated annealing on with rands generated per temperature iteration: " << m_optimizationData.netNames.size()
-			<< " solutions in " << spaces << " spaces." << std::endl;
-
-		auto start = std::chrono::high_resolution_clock::now();
-
-		m_optimizationResult = m_solver->optimize();
-
-		std::cout << "Space partitioned parallel GPU simulated annealing optimization with rands generated per temperature iteration took: "
-				  << std::chrono::duration_cast<std::chrono::milliseconds>(
-					   std::chrono::high_resolution_clock::now() - start)
-					   .count()
-                  << " ms\n";
-
-		std::cout << "Optimized penalty: " << m_optimizationResult.penalty << '\n';
-		std::cout << "Cells exceeding capacity: "
-			<< countCellsExceedingCapacity(m_optimizationResult.grid) << '\n';
-		in::exportGridToPPM("result_grid_performSAParSpacePartitionedOnGPUWithRandsPerIteration.ppm",
-			m_optimizationResult.grid,
-			m_globalGrid.getCellCapacity().first + m_globalGrid.getCellCapacity().second,
-			m_globalGrid.getCols(),
-			m_globalGrid.getRows(),
-			10);
-	}
-
-	void GlobalRouter::performGeneticAlgorithm(unsigned int generations, unsigned int populationSize, float mutationRate)
+	void GlobalRouter::performGeneticAlgorithm(unsigned int generations, unsigned int populationSize, float mutationRate, unsigned int seed)
 	{
 		std::cout <<"Initialized Genetic Algorithm with fixed crossover point\n";
 
-		m_solver = std::make_unique<GeneticAlgorithm>(m_globalGrid, m_grid, m_optimizationData, generations, populationSize, mutationRate);
+		m_solver = std::make_unique<GeneticAlgorithm>(m_globalGrid, m_grid, m_optimizationData, generations, populationSize, mutationRate, seed);
 
 		auto start = std::chrono::high_resolution_clock::now();
 
@@ -466,7 +400,7 @@ namespace in
 					   .count()
                   << " ms\n";
 
-		std::cout << "Optimized penalty: " << m_optimizationResult.penalty << '\n';
+		std::cout << "Optimized penalty: " << std::setprecision(std::numeric_limits<float>::max_digits10) << m_optimizationResult.penalty << '\n';
 		std::cout << "Cells exceeding capacity: "
 			<< countCellsExceedingCapacity(m_optimizationResult.grid) << '\n';
 		in::exportGridToPPM("result_grid_performGeneticAlgorithm.ppm",
@@ -477,9 +411,9 @@ namespace in
 			10);
 	}
 
-	void GlobalRouter::performGeneticAlgorithmRandRatio(unsigned int generations, unsigned int populationSize, float crossoverRate, float mutationRate)
+	void GlobalRouter::performGeneticAlgorithmRandRatio(unsigned int generations, unsigned int populationSize, float crossoverRate, float mutationRate, unsigned int seed)
 	{
-		m_solver = std::make_unique<GeneticAlgorithmRandRatio>(m_globalGrid, m_grid, m_optimizationData, generations, populationSize,crossoverRate, mutationRate);
+		m_solver = std::make_unique<GeneticAlgorithmRandRatio>(m_globalGrid, m_grid, m_optimizationData, generations, populationSize,crossoverRate, mutationRate, seed);
 
 		std::cout << "Initialized Genetic Algorithm with randomized crossover\n";
 
@@ -493,7 +427,7 @@ namespace in
 					   .count()
                   << " ms\n";
 
-		std::cout << "Optimized penalty: " << m_optimizationResult.penalty << '\n';
+		std::cout << "Optimized penalty: " << std::setprecision(std::numeric_limits<float>::max_digits10) << m_optimizationResult.penalty << '\n';
 		std::cout << "Cells exceeding capacity: "
 			<< countCellsExceedingCapacity(m_optimizationResult.grid) << '\n';
 
@@ -506,9 +440,9 @@ namespace in
 
 	}
 
-	void GlobalRouter::performEDA(unsigned int generations, unsigned int populationSize, float alpha, float limit)
+	void GlobalRouter::performEDA(unsigned int generations, unsigned int populationSize, float alpha, float limit, unsigned int seed)
 	{
-		m_solver = std::make_unique<EDA>(m_globalGrid, m_grid, m_optimizationData, generations, populationSize, alpha, limit);
+		m_solver = std::make_unique<EDA>(m_globalGrid, m_grid, m_optimizationData, generations, populationSize, alpha, limit, seed);
 
 		std::cout << "Initialized EDA\n";
 
@@ -522,7 +456,7 @@ namespace in
 					   .count()
                   << " ms\n";
 
-		std::cout << "Optimized penalty: " << m_optimizationResult.penalty << '\n';
+		std::cout << "Optimized penalty: " << std::setprecision(std::numeric_limits<float>::max_digits10) << m_optimizationResult.penalty << '\n';
         std::cout << "Cells exceeding capacity: "
                   << countCellsExceedingCapacity(m_optimizationResult.grid) << '\n';
 		in::exportGridToPPM("result_grid_performEDA.ppm",

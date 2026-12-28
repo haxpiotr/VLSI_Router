@@ -469,6 +469,34 @@ namespace krnl
         });
     }
 
+    std::string mutateWithProbabilityWithoutFourBest()
+    {
+        return BOOST_COMPUTE_STRINGIZE_SOURCE(
+            __kernel void mutate_with_probability(
+                __global char* doglegTypes,
+                __global const float* randomValues,
+                const float probabibility,
+                const uint netCount)
+        {
+            uint id = get_global_id(0);
+
+            if (id < 4)
+            {
+                return;
+            }
+
+            const uint solStartIndex = id * netCount;
+            __global char* localDoglegTypes = doglegTypes + solStartIndex;
+
+            for (uint i = 0; i < netCount; ++i)
+            {
+                const char currentType = localDoglegTypes[i];
+                localDoglegTypes[i] = step(probabibility, randomValues[solStartIndex + i]) == 0.0f ? 1 - currentType : currentType;
+            }
+
+        });
+    }
+
     std::string updateParticles()
     {
         return BOOST_COMPUTE_STRINGIZE_SOURCE(

@@ -14,7 +14,8 @@ namespace in
 		float coolingRate,
 		float eps,
 		int threads,
-		size_t maxIterations)
+		size_t maxIterations,
+		unsigned int seed)
 		: SeqSA(
 			globalGrid,
 			startingGrid,
@@ -22,7 +23,8 @@ namespace in
 			initialTemperature,
 			coolingRate,
 			eps,
-			maxIterations), 
+			maxIterations,
+			seed),
 		m_threads{ threads }
 	{
 	}
@@ -39,7 +41,7 @@ namespace in
 		{
 			#pragma omp parallel
 			{
-				thread_local std::mt19937 gen(2027 + omp_get_thread_num());
+				thread_local std::mt19937 gen(m_seed + omp_get_thread_num());
 				thread_local auto localGrid = globalBestGrid;
 				thread_local auto localSolutions = globalBestSolutions;
 				

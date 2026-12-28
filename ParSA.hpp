@@ -16,7 +16,8 @@ namespace in
                                         float coolingRate,
                                         float eps,
                                         int threads,
-                                        size_t maxIterations);
+                                        size_t maxIterations,
+                                        unsigned int seed);
         OptimizationSolution optimize() override;
 
     private:

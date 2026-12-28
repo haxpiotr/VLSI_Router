@@ -15,7 +15,8 @@ namespace in
                             float coolingRate,
                             float eps,
                             size_t maxIterations,
-                            size_t independentSpacesSize);
+                            size_t independentSpacesSize,
+                            unsigned int seed);
         OptimizationSolution optimize() override;
     
     protected:

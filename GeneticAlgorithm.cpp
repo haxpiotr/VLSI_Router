@@ -12,13 +12,14 @@ namespace in
         const OptimizationRoutingData& solutionData,
 		unsigned int generations,
 		unsigned int populationSize,
-        float mutationRate) : 
+        float mutationRate,
+        unsigned int seed) : 
         m_globalRoutingGrid{ globalGrid },
         m_startingGrid{ startingGrid }, 
         m_solutionData{ solutionData },
         m_generations {generations},
         m_populationSize{ populationSize },
-        m_mutationRate{mutationRate}
+        m_mutationRate{mutationRate}, m_seed{ seed }
     {
         m_device = compute::system::default_device();
         m_context = compute::context(m_device);
@@ -115,7 +116,7 @@ namespace in
 
         compute::program program = compute::program::create_with_source(source, m_context);
 
-        const auto timeSeed = 2027;
+        const auto timeSeed = m_seed;
 
         try
         {
@@ -223,7 +224,7 @@ namespace in
     {
         compute::copy(m_legTypes.begin(), m_legTypes.end(), m_oldLegTypes.begin(), m_queue);
 
-        const std::string source = krnl::mutateWithProbability();
+        const std::string source = krnl::mutateWithProbabilityWithoutFourBest();
 
         compute::program program = compute::program::create_with_source(source, m_context);
 

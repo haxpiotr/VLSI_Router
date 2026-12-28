@@ -18,7 +18,8 @@ public:
 		const OptimizationRoutingData& solutionData,
 		unsigned int generations,
 		unsigned int populationSize,
-		float mutationRate);
+		float mutationRate,
+		unsigned int seed);
 	OptimizationSolution optimize() override;
 
 protected:
@@ -37,6 +38,7 @@ private:
 	unsigned int m_populationSize;
 	float m_mutationRate;
 	unsigned int m_netCount;
+    unsigned int m_seed;
 	
 	compute::device m_device;
 	compute::context m_context;

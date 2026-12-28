@@ -21,7 +21,8 @@ namespace in
                                 coolingRate,
                                 eps,
                                 maxIterations,
-                                independentSpaces)
+                                independentSpaces,
+                                2027)
     {
         m_device = compute::system::default_device();
         m_context = compute::context(m_device);

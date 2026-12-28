@@ -19,7 +19,8 @@ namespace in
 			unsigned int generations,
 			unsigned int populationSize,
 			float crossoverRate,
-			float mutationRate);
+			float mutationRate,
+			unsigned int seed);
 		OptimizationSolution optimize() override;
 
 	protected:
@@ -39,6 +40,7 @@ namespace in
         float m_crossoverRate;
 		float m_mutationRate;
 		unsigned int m_netCount;
+        unsigned int m_seed;
 
 		compute::device m_device;
 		compute::context m_context;

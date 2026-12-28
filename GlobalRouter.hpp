@@ -49,45 +49,39 @@ public:
 		size_t maxIterations,
 		float initialTemperature,
 		float coolingRate,
-		float eps);
+		float eps,
+		unsigned int seed);
 	void performSAPar(
 		size_t maxIterations,
 		float initialTemperature,
 		float coolingRate,
 		float eps,
-		int threads);
+		int threads,
+		unsigned int seed);
 	void performSAParSpacePartitioned(
 		size_t maxIterations,
 		float initialTemperature,
 		float coolingRate,
 		float eps,
-		size_t spaces);
-	void performSAParSpacePartitionedOnGPU(
-		size_t maxIterations,
-		float initialTemperature,
-		float coolingRate,
-		float eps,
-		size_t spaces);
-	void performSAParSpacePartitionedOnGPUWithRandsPerIteration(
-		size_t maxIterations,
-		float initialTemperature,
-		float coolingRate,
-		float eps,
-		size_t spaces);
+		size_t spaces,
+		unsigned int seed);
 	void performGeneticAlgorithm(
 		unsigned int generations,
 		unsigned int populationSize,
-		float mutationRate);
+		float mutationRate,
+		unsigned int seed);
     void performGeneticAlgorithmRandRatio(
 		unsigned int generations,
 		unsigned int populationSize,
 		float crossoverRate,
-		float mutationRate);
+		float mutationRate,
+		unsigned int seed);
 	void performEDA(
 		unsigned int generations,
 		unsigned int populationSize,
 		float alpha,
-		float limit);
+		float limit,
+		unsigned int seed);
 
 private:
 	DataTransformer& m_dataTransformer;

@@ -13,6 +13,7 @@ namespace krnl
     std::string crossoverTwoParentsProbability();
     std::string mutateChosenIndexes();
     std::string mutateWithProbability();
+    std::string mutateWithProbabilityWithoutFourBest();
     std::string updateParticles();
     std::string calculateVelocities();
     std::string calculateTransferFunction();

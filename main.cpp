@@ -3,7 +3,10 @@
 #include <string>
 #include <stdexcept>
 #include <unordered_map>
-
+#include <vector>
+#include <functional>
+#include <iomanip>
+#include <limits>
 #include "DEFLoader.hpp"
 #include "LEFLoader.hpp"
 #include "DataTransformer.hpp"
@@ -11,256 +14,201 @@
 
 namespace po = boost::program_options;
 
-enum class Algorithm {
-    SA,
-    SA_PAR,
-    SA_SP,
-    SA_GPU,
-    EDA,
-    GA_FIXED,
-    GA_CLASSIC
-};
-
+enum class Algorithm { SA, SA_PAR, SA_SP, EDA, GA_FIXED, GA_CLASSIC };
 
 Algorithm parseAlgorithm(const std::string& name) {
     static const std::unordered_map<std::string, Algorithm> map = {
-        {"Simulated_Annealing", Algorithm::SA},
-        {"Simulated_Annealing_Parallel", Algorithm::SA_PAR},
-        {"Simulated_Annealing_Parallel_SP", Algorithm::SA_SP},
-        {"Simulated_Annealing_GPU", Algorithm::SA_GPU},
-        {"EDA", Algorithm::EDA},
-        {"GA_Fixed_Crossover", Algorithm::GA_FIXED},
-        {"GA_Classic", Algorithm::GA_CLASSIC}
+        { "Simulated_Annealing", Algorithm::SA },
+        { "Simulated_Annealing_Parallel", Algorithm::SA_PAR },
+        { "Simulated_Annealing_Parallel_SP", Algorithm::SA_SP },
+        { "EDA", Algorithm::EDA },
+        { "GA_Fixed_Crossover", Algorithm::GA_FIXED },
+        { "GA_Classic", Algorithm::GA_CLASSIC }
     };
-
     auto it = map.find(name);
-    if (it == map.end()) {
-        throw std::runtime_error("Nieznany algorytm: " + name);
-    }
+    if (it == map.end()) throw std::runtime_error("Unknown algorithm: " + name);
     return it->second;
 }
 
-int main(int argc, char* argv[])
-{
+// Cartesian product of parameter vectors, without allocating all combinations.
+template <typename T, typename F>
+void forEach(const std::vector<T>& values, F&& action) {
+    for (const auto& value : values) action(value);
+}
 
-    std::string lefFile, defFile, algorithmStr;
-    unsigned int cols{ 0 }, rows{ 0 };
-        
-    size_t iterations{ 0 };
-    float temperature{ 0.0f }, alpha{ 0.0f }, eps{ 0.0f };
-    unsigned int threads{ 0 };
+int main(int argc, char* argv[]) {
+    std::string lefFile, defFile;
+    unsigned int cols = 0, rows = 0;
+    std::vector<std::string> algorithmNames;
+    std::vector<unsigned int> seeds;
+    std::vector<size_t> iterations;
+    std::vector<float> temperatures, alphas, epsilons, limits, mutationRates, crossoverRates;
+    std::vector<unsigned int> threads, generations, populationSizes;
 
-
-    unsigned int generations{ 0 }, populationSize{ 0 };
-    float limit{ 0.0f };
-
-    float mutationRate{ 0.0f }, crossoverRate{ 0.0f };
-
-    // --- Opcje ---
-    po::options_description desc("Opcje");
+    po::options_description desc("Options (each parameter accepts one or more values)");
     desc.add_options()
-        ("help,h", "wyswietl pomoc")
-
-        ("LEF", po::value<std::string>(&lefFile)->required(), "LEF file path")
-        ("DEF", po::value<std::string>(&defFile)->required(), "DEF file path")
-        ("cols", po::value<unsigned int>(&cols)->required(), "column count for global grid")
-        ("rows", po::value<unsigned int>(&rows)->required(), "row count for global grid")
-        ("algorithm", po::value<std::string>(&algorithmStr)->required(), "algorithm of choice to perform optimization")
-
-        // SA
-        ("iterations", po::value<size_t>(&iterations), "number of iterations")
-        ("temperature", po::value<float>(&temperature), "initial temperature")
-        ("alpha", po::value<float>(&alpha), "cooling rate")
-        ("eps", po::value<float>(&eps), "convergence threshold")
-        ("threads", po::value<unsigned int>(&threads), "number of threads")
-
-        // EDA
-        ("generations", po::value<unsigned int>(&generations))
-        ("populationSize", po::value<unsigned int>(&populationSize))
-        ("limit", po::value<float>(&limit))
-
-        // GA
-        ("mutationRate", po::value<float>(&mutationRate))
-        ("crossoverRate", po::value<float>(&crossoverRate));
+        ("help,h", "show help")
+        ("LEF", po::value<std::string>(&lefFile)->required(), "LEF path")
+        ("DEF", po::value<std::string>(&defFile)->required(), "DEF path")
+        ("cols", po::value<unsigned int>(&cols)->required(), "grid columns")
+        ("rows", po::value<unsigned int>(&rows)->required(), "grid rows")
+        ("algorithm", po::value<std::vector<std::string>>(&algorithmNames)->multitoken()->composing()->required(), "algorithms")
+        ("seed", po::value<std::vector<unsigned int>>(&seeds)->multitoken()->composing()->required(), "seeds")
+        ("iterations", po::value<std::vector<size_t>>(&iterations)->multitoken()->composing(), "SA iterations")
+        ("temperature", po::value<std::vector<float>>(&temperatures)->multitoken()->composing(), "SA initial temperatures")
+        ("alpha", po::value<std::vector<float>>(&alphas)->multitoken()->composing(), "SA cooling rate / EDA learning rate")
+        ("eps", po::value<std::vector<float>>(&epsilons)->multitoken()->composing(), "SA epsilon")
+        ("threads", po::value<std::vector<unsigned int>>(&threads)->multitoken()->composing(), "SA_PAR threads / SA_SP partitions")
+        ("generations", po::value<std::vector<unsigned int>>(&generations)->multitoken()->composing(), "generations")
+        ("populationSize", po::value<std::vector<unsigned int>>(&populationSizes)->multitoken()->composing(), "population sizes")
+        ("limit", po::value<std::vector<float>>(&limits)->multitoken()->composing(), "EDA limits")
+        ("mutationRate", po::value<std::vector<float>>(&mutationRates)->multitoken()->composing(), "GA mutation rates")
+        ("crossoverRate", po::value<std::vector<float>>(&crossoverRates)->multitoken()->composing(), "GA classic crossover rates");
 
     po::variables_map vm;
-
-    try 
-    {
+    try {
         po::store(po::parse_command_line(argc, argv, desc), vm);
-
-        if (vm.count("help")) 
-        {
-            std::cout << desc << "\n";
-            return 0;
-        }
-
+        if (vm.count("help")) { std::cout << desc << '\n'; return 0; }
         po::notify(vm);
+        if (cols == 0 || rows == 0) throw std::runtime_error("Grid dimensions must be positive");
+        for (const auto& name : algorithmNames) {
+            const auto algo = parseAlgorithm(name);
+            auto required = [&](const char* opt) {
+                if (!vm.count(opt)) throw std::runtime_error(name + " requires --" + opt);
+                };
+            switch (algo) {
+            case Algorithm::SA:
+                required("iterations"); required("temperature"); required("alpha"); required("eps"); break;
+            case Algorithm::SA_PAR:
+            case Algorithm::SA_SP:
+                required("iterations"); required("temperature"); required("alpha"); required("eps"); required("threads"); break;
+            case Algorithm::EDA:
+                required("generations"); required("populationSize"); required("alpha"); required("limit"); break;
+            case Algorithm::GA_FIXED:
+                required("generations"); required("populationSize"); required("mutationRate"); break;
+            case Algorithm::GA_CLASSIC:
+                required("generations"); required("populationSize"); required("mutationRate"); required("crossoverRate"); break;
+            }
+        }
     }
-    catch (const po::error& e) 
-    {
-        std::cerr << "Parse error: " << e.what() << "\n\n";
-        std::cerr << desc << "\n";
+    catch (const std::exception& e) {
+        std::cerr << "Argument error: " << e.what() << "\n" << desc << '\n';
         return 1;
     }
 
-    // helper do walidacji
-    auto require = [&](const char* opt) 
-    {
-        if (!vm.count(opt)) 
-        {
-            throw std::runtime_error(std::string("Missing parameter: ") + opt);
-        }
-    };
-
-    // --- Dependent validation ---
-    Algorithm algo;
-    try 
-    {
-        algo = parseAlgorithm(algorithmStr);
-
-        switch (algo) {
-        case Algorithm::SA:
-            require("iterations");
-            require("temperature");
-            require("alpha");
-            require("eps");
-            break;
-
-        case Algorithm::SA_PAR:
-        case Algorithm::SA_SP:
-        case Algorithm::SA_GPU:
-            require("iterations");
-            require("temperature");
-            require("alpha");
-            require("eps");
-            require("threads");
-            break;
-
-        case Algorithm::EDA:
-            require("generations");
-            require("populationSize");
-            require("alpha");
-            require("limit");
-            break;
-
-        case Algorithm::GA_FIXED:
-            require("generations");
-            require("populationSize");
-            require("mutationRate");
-            break;
-
-        case Algorithm::GA_CLASSIC:
-            require("generations");
-            require("populationSize");
-            require("mutationRate");
-            require("crossoverRate");
-            break;
-        }
-    }
-    catch (const std::exception& e) 
-    {
-        std::cerr << "Validation error: " << e.what() << "\n";
-        return 2;
-    }
-
-    std::cout << "Loading design from LEF and DEF files...\n";
-
-    try
-    {
+    try {
+        std::cout << "Loading LEF and DEF once...\n";
         in::def::Loader defLoader;
         in::lef::Loader lefLoader;
         const auto design = defLoader.get(defFile);
         const auto library = lefLoader.get(lefFile);
-
-        std::cout << "Transforming data...\n";
-
         in::DataTransformer transformer(library, design);
 
-        std::cout << "Creating global router...\n";
+        // A new router for EVERY run prevents one result from contaminating the next.
+        // The LEF/DEF files and DataTransformer are reused.
+        // Przygotowanie routera tylko raz
+        std::cout << "Preparing GlobalRouter...\n";
 
-        in::GlobalRouter GRouter(transformer, cols, rows);
+        in::GlobalRouter router(transformer, cols, rows);
+        router.createInitialSolution();
 
-        std::cout << "Preparing initial solution...\n";
+        // Licznik eksperymentów
+        size_t runIndex = 0;
 
-        GRouter.createInitialSolution();
+        // Uruchamianie kolejnych optymalizacji
+        auto run = [&](const std::string& name,
+            unsigned int seed,
+            auto&& action)
+            {
+                std::cout << "\n=== BEGIN RUN " << ++runIndex
+                    << " algorithm=" << name
+                    << " seed=" << seed << " ===\n";
 
-        switch (algo)
-        {
-        case Algorithm::SA:
-        {
-            std::cout << "Performing SA with " << iterations << " iterations, initial temperature "
-                << temperature << ", cooling rate " << alpha << ", and convergence threshold "
-                << eps << ".\n";
+                // Wykorzystanie wcześniej przygotowanego routera
+                action(router);
 
-            GRouter.performSA(iterations, temperature, alpha, eps);
-            break;
+                std::cout << "=== END RUN " << runIndex
+                    << " ===\n" << std::flush;
+            };
+
+        std::cout << std::setprecision(std::numeric_limits<float>::max_digits10);
+        for (const auto& name : algorithmNames) {
+            const auto algo = parseAlgorithm(name);
+            switch (algo) {
+            case Algorithm::SA:
+            case Algorithm::SA_PAR:
+            case Algorithm::SA_SP:
+                forEach(iterations, [&](size_t it) {
+                    forEach(temperatures, [&](float temp) {
+                        forEach(alphas, [&](float alpha) {
+                            forEach(epsilons, [&](float eps) {
+                                auto withThreads = [&](unsigned int th) {
+                                    forEach(seeds, [&](unsigned int seed) {
+                                        std::cout << "PARAMS iterations=" << it << " temperature=" << temp
+                                            << " alpha=" << alpha << " eps=" << eps
+                                            << " threads=" << th << " seed=" << seed << '\n';
+                                        run(name, seed, [&](in::GlobalRouter& router) {
+                                            if (algo == Algorithm::SA) router.performSA(it, temp, alpha, eps, seed);
+                                            else if (algo == Algorithm::SA_PAR) router.performSAPar(it, temp, alpha, eps, static_cast<int>(th), seed);
+                                            else router.performSAParSpacePartitioned(it, temp, alpha, eps, th, seed);
+                                            });
+                                        });
+                                    };
+                                if (algo == Algorithm::SA) withThreads(0);
+                                else forEach(threads, withThreads);
+                                });
+                            });
+                        });
+                    });
+                break;
+            case Algorithm::EDA:
+                forEach(generations, [&](unsigned int gen) {
+                    forEach(populationSizes, [&](unsigned int pop) {
+                        forEach(alphas, [&](float alpha) {
+                            forEach(limits, [&](float limit) {
+                                forEach(seeds, [&](unsigned int seed) {
+                                    std::cout << "PARAMS generations=" << gen << " populationSize=" << pop
+                                        << " alpha=" << alpha << " limit=" << limit << " seed=" << seed << '\n';
+                                    run(name, seed, [&](in::GlobalRouter& router) {
+                                        router.performEDA(gen, pop, alpha, limit, seed);
+                                        });
+                                    });
+                                });
+                            });
+                        });
+                    });
+                break;
+            case Algorithm::GA_FIXED:
+            case Algorithm::GA_CLASSIC:
+                forEach(generations, [&](unsigned int gen) {
+                    forEach(populationSizes, [&](unsigned int pop) {
+                        forEach(mutationRates, [&](float mutation) {
+                            auto withCrossover = [&](float crossover) {
+                                forEach(seeds, [&](unsigned int seed) {
+                                    std::cout << "PARAMS generations=" << gen << " populationSize=" << pop
+                                        << " mutationRate=" << mutation << " crossoverRate=" << crossover
+                                        << " seed=" << seed << '\n';
+                                    run(name, seed, [&](in::GlobalRouter& router) {
+                                        if (algo == Algorithm::GA_FIXED)
+                                            router.performGeneticAlgorithm(gen, pop, mutation, seed);
+                                        else
+                                            router.performGeneticAlgorithmRandRatio(gen, pop, crossover, mutation, seed);
+                                        });
+                                    });
+                                };
+                            if (algo == Algorithm::GA_FIXED) withCrossover(0.0f); // not an API parameter
+                            else forEach(crossoverRates, withCrossover);
+                            });
+                        });
+                    });
+                break;
+            }
         }
-
-        case Algorithm::SA_PAR:
-        {
-            std::cout << "Performing parallel SA with " << iterations << " iterations, initial temperature "
-                << temperature << ", cooling rate " << alpha << ", convergence threshold " << eps << ", and " << threads << " threads.\n";
-
-            GRouter.performSAPar(iterations, temperature, alpha, eps, threads);
-            break;
-        }
-
-        case Algorithm::SA_SP:
-        {
-            std::cout << "Performing parallel space partitioned SA with " << iterations << " iterations, initial temperature "
-                << temperature << ", cooling rate " << alpha << ", convergence threshold " << eps << ", and " << threads << " threads.\n";
-
-            GRouter.performSAParSpacePartitioned(iterations, temperature, alpha, eps, threads);
-            break;
-        }
-
-        case Algorithm::SA_GPU:
-        {
-            std::cout << "Performing parallel space partitioned SA on GPU with " << iterations << " iterations, initial temperature "
-                << temperature << ", cooling rate " << alpha << ", convergence threshold " << eps << ", and " << threads << " threads.\n";
-
-            GRouter.performSAParSpacePartitionedOnGPU(iterations, temperature, alpha, eps, threads);
-            break;
-        }
-
-        case Algorithm::EDA:
-        {
-            std::cout << "Performing EDA with " << generations << " generations, population size "
-                << populationSize << ", alpha " << alpha << ", and limit " << limit << ".\n";
-
-            GRouter.performEDA(generations, populationSize, alpha, limit);
-            break;
-        }
-
-        case Algorithm::GA_FIXED:
-        {
-            std::cout << "Performing GA with fixed crossover with " << generations << " generations, population size "
-                << populationSize << ", and mutation rate " << mutationRate << ".\n";
-
-            GRouter.performGeneticAlgorithm(generations, populationSize, mutationRate);
-            break;
-        }
-
-        case Algorithm::GA_CLASSIC:
-        {
-            std::cout << "Performing classic GA with " << generations << " generations, population size "
-                << populationSize << ", mutation rate " << mutationRate << ", and crossover rate " << crossoverRate << ".\n";
-
-            GRouter.performGeneticAlgorithmRandRatio(generations, populationSize, crossoverRate, mutationRate);
-            break;
-        }
-
-        default:
-            break;
-        }
-
+        std::cout << "Finished " << runIndex << " runs.\n";
         return 0;
     }
-    catch(const std::exception& e)
-    {
-        std::cerr << "Error: " << e.what() << "\n";
+    catch (const std::exception& e) {
+        std::cerr << "Execution error: " << e.what() << '\n';
         return 2;
     }
-    
 }

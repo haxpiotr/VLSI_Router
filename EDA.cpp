@@ -14,20 +14,21 @@ namespace in
 		unsigned int generations,
 		unsigned int populationSize,
 		float alpha,
-		float limit) : m_globalGrid{ globalGrid },
+		float limit,
+        unsigned int seed) : m_globalGrid{ globalGrid },
 		m_startingGrid{ startingGrid },
 		m_solutionData{ solutionData },
 		m_generations{ generations },
 		m_populationSize{ populationSize },
 		m_alpha{ alpha },
-		m_limit{limit}
+		m_limit{limit},
+        m_seed{seed}
 	{
 		m_device = bc::system::default_device();
 		m_context = bc::context(m_device);
 		m_queue = bc::command_queue(m_context, m_device);
 		m_netCount = static_cast<unsigned int>(m_solutionData.legTypes.size());
-        m_generator = std::make_unique<bc::threefry_engine<>>(m_queue, static_cast<unsigned int>(std::chrono::duration_cast<std::chrono::seconds>
-            (std::chrono::system_clock::now().time_since_epoch()).count()));
+        m_generator = std::make_unique<bc::threefry_engine<>>(m_queue, m_seed);
 		initDeviceData();
 	}
 

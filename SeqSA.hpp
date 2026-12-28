@@ -15,7 +15,8 @@ namespace in
                 float initialTemperature,
                 float coolingRate,
                 float eps,
-                size_t maxIterations);
+                size_t maxIterations,
+                unsigned int seed);
         OptimizationSolution optimize() override;
     protected:
         void addSolution(GlobalRoutingCells& grid, const DoglegSegment& solution);
@@ -32,5 +33,6 @@ namespace in
         float m_eps{ 0.0f };
         float m_penalty{ 0.0f };
         size_t m_maxIterations{ 0 };
+        unsigned int m_seed{ 0 };
     };
 }
